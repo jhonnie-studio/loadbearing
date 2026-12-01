@@ -167,6 +167,10 @@ permissions:
     - read:page:confluence
 
 app:
+  rovo:
+    tag: loadbear
+    description: Checks the assumptions in a Confluence plan against live Jira data and reports which still hold
+    keywords: ["assumptions", "plan-health", "risk", "confluence", "jira"]
   runtime:
     name: nodejs24.x
     memoryMB: 256
