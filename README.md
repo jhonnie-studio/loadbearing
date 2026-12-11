@@ -42,6 +42,7 @@ We would rather you know the limits up front:
 - **It only watches Jira.** Assumptions about things outside Jira (a vendor's promise, a market number) cannot be bound to a check yet.
 - **You write the assumptions yourself.** There is no AI extraction from the page; that keeps every verdict explainable in numbers and costs nothing to run.
 - **Speed depends on the cause.** An open plan page re-checks Jira itself every few seconds. Labels, comments and the owner's notification wait for the Jira event, which usually arrives in seconds but, per Atlassian's documentation, can take up to 3 minutes; **Re-check all now** on the Jira page does it at once. Time passing (a deadline getting close) is picked up by the hourly check.
+- **Deleting a block does not stop its checks.** The assumption stays stored on its Jira project and is still checked, and can still label and comment on work. [PRIVACY.md](PRIVACY.md) explains how to stop it.
 
 ## Use Loadbearing from your own AI agent (MCP)
 
