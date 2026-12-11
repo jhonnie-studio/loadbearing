@@ -49,7 +49,7 @@ The same four tools are exposed through the Atlassian MCP server (`rovo:mcp`). A
 
 ## Try it
 
-1. Install the app (installation link in the Devpost submission).
+1. Install the app on **both Jira and Confluence** of the same site. Each installation link in the Devpost submission adds the app to one product, so open both: first Jira, then Confluence. Check: Jira > Apps shows Loadbearing, and typing `/Loadbearing` in a Confluence page offers the block.
 2. In a Confluence page, type `/Loadbearing assumption`, describe the assumption, the JQL to watch, the limit, the dependent work (JQL) and the owner.
 3. Change something in Jira that breaks it and watch the page.
 
