@@ -20,7 +20,8 @@ always in one of three states:
    admin.atlassian.com → Apps → Sites → (your site) → Connected apps → Loadbearing.
 2. Add this MCP server to your agent (OAuth 2.1; you approve the site and tools):
    `https://mcp.atlassian.com/forge/fc193347-383c-4527-b2e4-26c93d6fdd56`
-3. Tool calls run with your own Atlassian permissions.
+3. You connect with your own Atlassian account, but the tools read Jira as the app: results can include
+   assumptions and issue titles from projects you cannot open yourself.
 
 ## Tools
 
