@@ -106,7 +106,7 @@ function app() {
 const watch = ({ id, def, page }) => evaluate({
   id, def, state: 'unknown', history: [], impact: [], createdAt: new Date().toISOString(),
   statement: def.statement, owner: def.owner, pageId: page.id, pageTitle: page.title, pageUrl: page.url,
-}, 'sample plan loaded', { notify: false });
+}, 'sample plan loaded', { notify: false, create: true });
 
 /** One load at a time, so two quick clicks (or two people) cannot both create the sample. */
 async function takeLock() {

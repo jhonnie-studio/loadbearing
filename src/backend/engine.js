@@ -99,6 +99,23 @@ export function transition(prevState, nextState) {
   return 'changed';
 }
 
+/**
+ * The stored assumption with a finished check applied, or null when the check no longer counts:
+ * the assumption is gone, was redefined, or a check that started later has already been stored.
+ */
+export function applyCheck(stored, { def, result, impact, cause, startedAt }) {
+  if (!stored || JSON.stringify(stored.def) !== JSON.stringify(def)) return null;
+  if (stored.checkedAt && stored.checkedAt > startedAt) return null;
+  const kind = result.state === 'error' ? null : transition(stored.state, result.state);
+  const a = { ...stored, last: { ...result, at: startedAt, cause }, checkedAt: startedAt, impact: impact || stored.impact || [] };
+  if (result.state !== 'error') a.state = result.state;
+  if (kind || !a.history?.length) {
+    a.history = [...(a.history || []), { at: startedAt, state: a.state, value: result.value, reason: result.reason, cause }].slice(-40);
+  }
+  if (kind === 'tripped') a.trippedAt = startedAt;
+  return a;
+}
+
 export function daysBetween(a, b) {
   const d = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
   return Math.round((d(b) - d(a)) / 86400000);

@@ -3,9 +3,9 @@ import { Queue } from '@forge/events';
 
 // Legacy key, kept for installed sites (the app was called Tripwire before).
 const notifyQueue = new Queue({ key: 'tripwire-recheck' });
-import { homeProject, judge, measurementJql, normalizeConfig, shownState, transition, validate } from './engine.js';
+import { applyCheck, homeProject, judge, measurementJql, normalizeConfig, shownState, validate } from './engine.js';
 import { countIssues, sumField, impactIssues, setAtRiskLabel, commentTransition } from './jira.js';
-import { getAssumption, listAssumptions, saveAssumption } from './store.js';
+import { getAssumption, listAssumptions, readNotified, updateAssumption, writeNotified } from './store.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -40,14 +40,20 @@ export async function register({ id, pageId, config, siteUrl, pageTitle }) {
   };
   a.statement = def.statement;
   a.owner = def.owner;
-  if (!a.pageId || a.pageId !== pageId || !a.pageTitle) {
+  const newPage = !a.pageId || a.pageId !== pageId || !a.pageTitle;
+  if (newPage) {
     Object.assign(a, { pageId }, await pageInfo(pageId));
     if (!a.pageTitle && pageTitle) a.pageTitle = pageTitle;
     if (a.pageUrl && a.pageUrl.startsWith('/') && siteUrl) a.pageUrl = `${siteUrl}/wiki${a.pageUrl}`;
     if (!a.pageUrl && siteUrl && pageId) a.pageUrl = `${siteUrl}/wiki/pages/viewpage.action?pageId=${pageId}`;
   }
-  if (!sameDef || !a.checkedAt) a = await evaluate(a, 'configured', { notify: false });
-  else await saveAssumption(a);
+  if (!sameDef || !a.checkedAt) {
+    a = await evaluate(a, 'configured', { notify: false, create: true });
+    if (existing && !sameDef) await writeNotified(a, 'ok'); // dependent work has not been told about the new definition
+  } else if (newPage) {
+    const { pageTitle: title, pageUrl } = a;
+    a = await updateAssumption(a, (stored) => stored && { ...stored, pageId, pageTitle: title, pageUrl }) || a;
+  }
   return a;
 }
 
@@ -57,51 +63,48 @@ async function measure(def) {
   return { value: await countIssues(jql) };
 }
 
-/** Re-measure one assumption, store the result and fire side-effects on a state change. */
-export async function evaluate(a, cause = 'check', { notify: mayNotify = true } = {}) {
+/**
+ * Re-measure one assumption, store the result and queue side-effects on a state change.
+ * `create`: `a` is new or redefined, so it replaces whatever is stored.
+ */
+export async function evaluate(a, cause = 'check', { notify: mayNotify = true, create = false } = {}) {
   const def = a.def;
+  const startedAt = new Date().toISOString();
   let result;
   try {
     result = judge(def, await measure(def), today());
   } catch (e) {
     result = { state: 'error', value: null, reason: String(e.message || e).slice(0, 200) };
   }
-  const prev = a.state;
-  const now = new Date().toISOString();
-  a.last = { ...result, at: now, cause };
-  a.checkedAt = now;
-  try {
-    a.impact = await impactIssues(def.impactJql);
-  } catch {
-    a.impact = a.impact || [];
-  }
-  const kind = result.state === 'error' ? null : transition(prev, result.state);
-  if (result.state !== 'error') a.state = result.state;
-  if (kind || !a.history.length) {
-    a.history = [...a.history, { at: now, state: a.state, value: result.value, reason: result.reason, cause }].slice(-40);
-  }
-  if (kind === 'tripped') a.trippedAt = now;
+  const impact = await impactIssues(def.impactJql).catch(() => null);
+
+  // Checks overlap (open pages, Jira events, the follow-up), so apply this one to the copy stored now.
+  const saved = await updateAssumption(a, (stored) => applyCheck(create ? a : stored, { def, result, impact, cause, startedAt }));
+  if (!saved) return a; // removed while we measured
 
   // Side-effects on Jira work are never done here: a serialised queue job (one at a time per
-  // assumption) compares the stored state with what the work was last told, so concurrent
-  // evaluations can never comment twice.
-  await saveAssumption(a);
-  const target = a.state === 'broken' ? 'broken' : 'ok';
-  if (mayNotify && result.state !== 'error' && (a.notified || 'ok') !== target) {
-    await notifyQueue.push({ body: { kind: 'notify', id: a.id, home: a.home }, concurrency: { key: `n-${a.id}`.slice(0, 60), limit: 1 } })
-      .catch((e) => console.error('queue push failed', e.message));
+  // assumption) compares the stored state with what the work was last told.
+  if (mayNotify && result.state !== 'error') {
+    try {
+      if (await readNotified(saved) !== told(saved)) {
+        await notifyQueue.push({ body: { kind: 'notify', id: saved.id, home: saved.home }, concurrency: { key: `n-${saved.id}`.slice(0, 60), limit: 1 } });
+      }
+    } catch (e) {
+      console.error('could not queue the notification', e.message); // the next check tries again
+    }
   }
-  return a;
+  return saved;
 }
 
-/** Queue consumer: tell dependent work about a break/recovery exactly once. */
+const told = (a) => (a.state === 'broken' ? 'broken' : 'ok');
+
+/** Queue consumer: tell dependent work about a break/recovery once. */
 export async function deliverNotification(id, home) {
   const a = await getAssumption(id, home);
   if (!a) return;
-  const target = a.state === 'broken' ? 'broken' : 'ok';
-  if ((a.notified || 'ok') === target) return;
-  a.notified = target;
-  await saveAssumption(a);
+  const target = told(a);
+  if (await readNotified(a) === target) return;
+  await writeNotified(a, target);
   await notify(a, target === 'broken' ? 'tripped' : 'restored');
 }
 
