@@ -75,8 +75,11 @@ const App = () => {
       pageId: ctx?.extension?.content?.id,
       siteUrl: vc?.siteUrl,
       pageTitle: ctx?.extension?.content?.title,
-    })).then((r) => alive && setA(r));
-    const t = setInterval(() => invoke('get', { home: a?.home }).then((r) => alive && r && setA(r)), 4000);
+    })).then((r) => alive && setA(r)).catch(() => alive && setA({
+      retry: true,
+      errors: ['Loadbearing could not save or check this assumption. Check that the JQL is valid and names a Jira project by its key, for example: project = OPS.'],
+    }));
+    const t = setInterval(() => invoke('get', { home: a?.home }).then((r) => alive && r && setA((cur) => (cur?.errors?.length && !cur.retry ? cur : r))).catch(() => {}), 4000);
     return () => { alive = false; clearInterval(t); };
   }, [cfgKey, ctx?.extension?.content?.id]);
 

@@ -3,6 +3,7 @@
 // could not see each other's KVS. A project property is readable and writable from both.
 import api, { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
+import { homeProject } from './engine.js';
 
 // Legacy keys, kept for installed sites (the app was called Tripwire before).
 const PROP = 'tripwire.assumptions';
@@ -13,15 +14,6 @@ async function jira(path, opts = {}) {
     ...opts,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
   });
-}
-
-/** The first project named in a JQL query, e.g. `project = ATLAS` → ATLAS. */
-export function homeProject(def) {
-  for (const q of [def?.jql, def?.impactJql]) {
-    const m = /project\s*(?:=|in)\s*\(?\s*"?([A-Za-z][A-Za-z0-9_]+)"?/i.exec(q || '');
-    if (m) return m[1].toUpperCase();
-  }
-  return null;
 }
 
 export async function readProject(projectKey) {

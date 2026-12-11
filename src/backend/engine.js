@@ -40,10 +40,25 @@ export function normalizeConfig(cfg = {}) {
   };
 }
 
+/** The first project named in a JQL query, e.g. `project = ATLAS` → ATLAS. */
+export function homeProject(def) {
+  for (const q of [def?.jql, def?.impactJql]) {
+    const m = /project\s*(?:=|in)\s*\(?\s*"?([A-Za-z][A-Za-z0-9_]+)"?/i.exec(q || '');
+    if (m) return m[1].toUpperCase();
+  }
+  return null;
+}
+
+/** What to show: a failed check is never shown as the last known (possibly green) state. */
+export function shownState(a) {
+  return a?.last?.state === 'error' ? 'error' : a?.state;
+}
+
 export function validate(def) {
   const errors = [];
   if (!def.statement) errors.push('Write the assumption in plain words.');
   if (!def.jql) errors.push('Add the JQL query Loadbearing should watch.');
+  else if (!homeProject(def)) errors.push('Name a Jira project key in the JQL, for example: project = OPS AND priority = Highest.');
   if (def.checkType === 'sum' && !def.field) errors.push('Pick the numeric field to sum (for example customfield_10016).');
   if (def.checkType === 'deadline' && !/^\d{4}-\d{2}-\d{2}$/.test(def.deadline)) errors.push('Set the deadline date.');
   return errors;

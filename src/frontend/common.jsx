@@ -1,14 +1,16 @@
 import React from 'react';
 import { Box, Inline, Lozenge, Text, xcss } from '@forge/react';
+import { shownState } from '../backend/engine.js';
 
 export const STATE = {
   holding: { label: 'HOLDING', appearance: 'success', color: 'color.border.success', bg: 'color.background.success' },
   'at-risk': { label: 'AT RISK', appearance: 'moved', color: 'color.border.warning', bg: 'color.background.warning' },
   broken: { label: 'BROKEN', appearance: 'removed', color: 'color.border.danger', bg: 'color.background.danger' },
   unknown: { label: 'NOT CHECKED', appearance: 'default', color: 'color.border', bg: 'color.background.neutral' },
+  error: { label: 'COULD NOT CHECK', appearance: 'default', color: 'color.border', bg: 'color.background.neutral' },
 };
 
-export const stateOf = (a) => STATE[a?.state] || STATE.unknown;
+export const stateOf = (a) => STATE[shownState(a)] || STATE.unknown;
 
 export function StateLozenge({ a }) {
   const s = stateOf(a);
@@ -23,7 +25,7 @@ export function card(a) {
     borderWidth: 'border.width',
     borderLeftWidth: 'border.width.outline',
     borderRadius: 'border.radius.200',
-    backgroundColor: a?.state === 'broken' ? 'color.background.danger' : 'elevation.surface.raised',
+    backgroundColor: s === STATE.broken ? 'color.background.danger' : 'elevation.surface.raised',
     padding: 'space.200',
   });
 }

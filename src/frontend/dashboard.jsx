@@ -3,6 +3,7 @@ import ForgeReconciler, {
   Box, Button, DynamicTable, Heading, Inline, Link, SectionMessage, Spinner, Stack, Strong, Tag, TagGroup, Text, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { shownState } from '../backend/engine.js';
 import { History, Muted, StateLozenge, ago, card } from './common.jsx';
 
 const tile = (bg) => xcss({ backgroundColor: bg, borderRadius: 'border.radius.200', padding: 'space.200', minWidth: '140px' });
@@ -32,7 +33,7 @@ const App = () => {
 
   if (!all) return <Spinner />;
   const sorted = [...all].sort((a, b) => (ORDER[a.state] ?? 9) - (ORDER[b.state] ?? 9));
-  const count = (s) => all.filter((a) => a.state === s).length;
+  const count = (s) => all.filter((a) => shownState(a) === s).length;
   const exposed = new Set(all.filter((a) => a.state === 'broken').flatMap((a) => (a.impact || []).map((i) => i.key)));
 
   const recheckAll = async () => {

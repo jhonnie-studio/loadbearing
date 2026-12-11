@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { judge, normalizeConfig, transition, validate, measurementJql } from '../src/backend/engine.js';
+import { homeProject, judge, normalizeConfig, shownState, transition, validate, measurementJql } from '../src/backend/engine.js';
 
-const def = (o) => normalizeConfig({ statement: 's', jql: 'project = X', ...o });
+const def = (o) => normalizeConfig({ statement: 's', jql: 'project = OPS', ...o });
 
 test('count below threshold holds', () => {
   assert.equal(judge(def({ op: '<', threshold: '3' }), { value: 0 }, '2026-11-10').state, 'holding');
@@ -36,6 +36,17 @@ test('transitions', () => {
 test('validation', () => {
   assert.equal(validate(normalizeConfig({})).length, 2);
   assert.equal(validate(def({ checkType: 'deadline' })).length, 1);
+});
+test('a JQL without a project is rejected with a helpful message', () => {
+  assert.match(validate(def({ jql: 'priority = Highest' }))[0], /project key/);
+  assert.deepEqual(validate(def({ jql: 'priority = Highest', impactJql: 'project = WEB' })), []);
+  assert.deepEqual(validate(def({ jql: 'project in (OPS, WEB)' })), []);
+  assert.equal(homeProject(def({ jql: 'project = atlas AND labels = sev1' })), 'ATLAS');
+});
+test('a failed check is never shown as holding', () => {
+  assert.equal(shownState({ state: 'holding', last: { state: 'error' } }), 'error');
+  assert.equal(shownState({ state: 'holding', last: { state: 'holding' } }), 'holding');
+  assert.equal(shownState({ state: 'unknown' }), 'unknown');
 });
 
 import { LABEL, labelOps } from '../src/backend/labels.js';

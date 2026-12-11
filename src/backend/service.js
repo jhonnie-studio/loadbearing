@@ -3,9 +3,9 @@ import { Queue } from '@forge/events';
 
 // Legacy key, kept for installed sites (the app was called Tripwire before).
 const notifyQueue = new Queue({ key: 'tripwire-recheck' });
-import { judge, measurementJql, normalizeConfig, transition, validate } from './engine.js';
+import { homeProject, judge, measurementJql, normalizeConfig, shownState, transition, validate } from './engine.js';
 import { countIssues, sumField, impactIssues, setAtRiskLabel, commentTransition } from './jira.js';
-import { getAssumption, homeProject, listAssumptions, saveAssumption } from './store.js';
+import { getAssumption, listAssumptions, saveAssumption } from './store.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -146,9 +146,10 @@ export async function risksForIssue(issueKey) {
 
 /** Plain-text summary used by the Rovo agent and MCP tools. */
 export function describe(a) {
-  const icon = { holding: '🟢', 'at-risk': '🟡', broken: '🔴', unknown: '⚪' }[a.state] || '⚪';
+  const state = shownState(a);
+  const icon = { holding: '🟢', 'at-risk': '🟡', broken: '🔴', unknown: '⚪' }[state] || '⚪';
   const lines = [
-    `${icon} ${a.state.toUpperCase()}: "${a.statement}"`,
+    `${icon} ${state === 'error' ? `COULD NOT CHECK (last known: ${a.state})` : state.toUpperCase()}: "${a.statement}"`,
     `   ${a.last?.reason || 'Not checked yet.'}`,
     `   Watches: ${a.def.jql}`,
   ];
