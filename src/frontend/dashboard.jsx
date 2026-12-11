@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, DynamicTable, Heading, Inline, Link, SectionMessage, Spinner, Stack, Strong, Tag, TagGroup, Text, xcss,
+  Box, Button, DynamicTable, Heading, Inline, Label, Link, SectionMessage, Select, Spinner, Stack, Strong, Tag, TagGroup, Text, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { shownState } from '../backend/engine.js';
@@ -14,6 +14,60 @@ function Tile({ n, label, bg }) {
       <Heading size="large">{String(n)}</Heading>
       <Text>{label}</Text>
     </Box>
+  );
+}
+
+/** One click builds a labelled sample plan: a Confluence page plus the Jira issues it counts. */
+function SamplePlan({ isFirst }) {
+  const [options, setOptions] = useState(null);
+  const [project, setProject] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [open, setOpen] = useState(isFirst);
+
+  useEffect(() => {
+    invoke('sampleOptions', {}).then(setOptions).catch(() => setOptions({ projects: [], failed: true }));
+  }, []);
+
+  if (!open) return <Inline><Button appearance="subtle" spacing="compact" onClick={() => setOpen(true)}>Try a sample plan</Button></Inline>;
+  if (!options) return <Spinner size="small" />;
+  const choices = options.projects.map((p) => ({ label: `${p.name} (${p.key})`, value: p.key }));
+  const picked = project || choices.find((c) => c.value === options.project) || choices[0];
+
+  const load = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      const r = await invoke('loadSample', { projectKey: picked?.value });
+      setResult(r);
+      if (r?.project) setOptions((o) => ({ ...o, project: r.project }));
+    } catch {
+      setResult({ error: 'The sample plan did not finish loading. Try again: it continues from where it stopped.' });
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <SectionMessage title={isFirst ? 'No assumptions yet. See how it works with a sample plan' : 'Sample plan'} appearance="information">
+      <Stack space="space.150">
+        <Text>One click adds a sample plan page in Confluence and 7 sample issues in the Jira project below. All are marked [Sample], and nothing you already have is changed. Two assumptions stay HOLDING; one goes BROKEN here within about half a minute.</Text>
+        {choices.length === 0 && <Text>{options.failed ? 'Loadbearing could not read your Jira projects. Reload this page.' : 'The sample needs a Jira project with no assumptions in it yet. Create one, then reload this page.'}</Text>}
+        {choices.length > 0 && !options.project && (
+          <Box>
+            <Label labelFor="sample-project">Project for the sample issues</Label>
+            <Select inputId="sample-project" options={choices} value={picked} onChange={setProject} />
+          </Box>
+        )}
+        <Inline space="space.100" alignBlock="center">
+          <Button appearance={isFirst ? 'primary' : 'default'} onClick={load} isLoading={busy} isDisabled={!picked}>Load sample plan</Button>
+          {result?.pageUrl && <Link href={result.pageUrl} openNewTab>Open the sample plan in Confluence</Link>}
+        </Inline>
+        {result?.error && <Text color="color.text.danger">{result.error}</Text>}
+        {result?.pageUrl && (
+          <Text>{result.createdPage || result.createdIssues ? `Sample plan ready in project ${result.project}.` : `The sample plan was already loaded in project ${result.project}. Nothing new was created.`}</Text>
+        )}
+        {isFirst && <Text>Or start your own: open a plan in Confluence, type /Loadbearing and describe what your plan depends on.</Text>}
+      </Stack>
+    </SectionMessage>
   );
 }
 
@@ -62,18 +116,14 @@ const App = () => {
         <Button appearance="primary" onClick={recheckAll} isLoading={busy}>Re-check all now</Button>
       </Inline>
 
+      <SamplePlan isFirst={all.length === 0} />
+
       <Inline space="space.200">
         <Tile n={count('broken')} label="Broken" bg="color.background.danger" />
         <Tile n={count('at-risk')} label="At risk" bg="color.background.warning" />
         <Tile n={count('holding')} label="Holding" bg="color.background.success" />
         <Tile n={exposed.size} label="Issues exposed" bg="color.background.neutral" />
       </Inline>
-
-      {all.length === 0 && (
-        <SectionMessage title="No assumptions yet" appearance="information">
-          <Text>Open a plan in Confluence, type /Loadbearing and describe what your plan depends on.</Text>
-        </SectionMessage>
-      )}
 
       {sorted.filter((a) => a.state === 'broken').map((a) => (
         <Box key={a.id} xcss={card(a)}>

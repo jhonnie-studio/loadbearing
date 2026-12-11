@@ -165,6 +165,7 @@ permissions:
     - manage:jira-project
     - storage:app
     - read:page:confluence
+    - write:page:confluence
 
 app:
   rovo:

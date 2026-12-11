@@ -23,6 +23,15 @@ export async function readProject(projectKey) {
   return Array.isArray(body.value) ? body.value : [];
 }
 
+/** Like readProject, but a failed read is an error instead of an empty list. */
+export async function readProjectStrict(projectKey) {
+  const res = await jira(route`/rest/api/3/project/${projectKey}/properties/${PROP}`);
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`Reading project ${projectKey} failed: ${res.status}`);
+  const body = await res.json();
+  return Array.isArray(body.value) ? body.value : [];
+}
+
 async function writeProject(projectKey, list) {
   const res = await jira(route`/rest/api/3/project/${projectKey}/properties/${PROP}`, {
     method: 'PUT',
@@ -59,23 +68,23 @@ export async function deleteAssumption(id, home) {
   await writeProject(projectKey, (await readProject(projectKey)).filter((a) => a.id !== id));
 }
 
-/** Projects that hold Loadbearing assumptions. */
-async function projectsWithAssumptions() {
-  const keys = [];
+/** Every project the app can see. */
+export async function listProjects() {
+  const projects = [];
   let startAt = 0;
   for (;;) {
     const res = await jira(route`/rest/api/3/project/search?maxResults=50&startAt=${startAt}`);
     if (!res.ok) break;
     const page = await res.json();
-    keys.push(...(page.values || []).map((p) => p.key));
+    projects.push(...(page.values || []));
     if (page.isLast !== false || !page.values?.length) break;
     startAt += page.values.length;
   }
-  return keys;
+  return projects;
 }
 
 export async function listAssumptions(projectKeys) {
-  const keys = projectKeys || (await projectsWithAssumptions());
+  const keys = projectKeys || (await listProjects()).map((p) => p.key);
   const lists = await Promise.all(keys.map((k) => readProject(k).catch(() => [])));
   return lists.flat();
 }

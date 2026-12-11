@@ -1,7 +1,7 @@
 import api, { route } from '@forge/api';
 import { labelOps } from './labels.js';
 
-async function jira(path, opts = {}) {
+export async function jira(path, opts = {}) {
   const res = await api.asApp().requestJira(path, {
     ...opts,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(opts.headers || {}) },

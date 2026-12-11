@@ -1,6 +1,7 @@
 import Resolver from '@forge/resolver';
 import { Queue } from '@forge/events';
 import { deliverNotification, describe, evaluate, evaluateAll, freshen, register, risksForIssue } from './service.js';
+import { loadSample, sampleOptions } from './sampleService.js';
 import { deleteAssumption, getAssumption, listAssumptions } from './store.js';
 
 // Legacy key, kept for installed sites (the app was called Tripwire before).
@@ -38,6 +39,20 @@ resolver.define('issueRisks', async ({ context }) => {
   const key = context.extension?.issue?.key;
   return key ? risksForIssue(key) : [];
 });
+
+resolver.define('sampleOptions', async () => sampleOptions());
+
+resolver.define('loadSample', async ({ payload, context }) => loadSample({
+  projectKey: payload.projectKey,
+  accountId: context.accountId,
+  // The issues we create do not trigger our own issue events (ignoreSelf), so ask for the
+  // checks here: one when Jira search has caught up, one more in case it was slow.
+  recheckSoon: async (project) => {
+    for (const delayInSeconds of [8, 25]) {
+      await recheckQueue.push({ body: { cause: 'sample plan loaded', projects: [project] }, delayInSeconds });
+    }
+  },
+}));
 
 export const handler = resolver.getDefinitions();
 
