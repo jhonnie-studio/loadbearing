@@ -41,7 +41,7 @@ We would rather you know the limits up front:
 - **A JQL check is a stand-in for reality, not reality itself.** "Fewer than 3 Sev-1 bugs" is only as true as the `sev1` label on your issues. If the team does not label, Loadbearing cannot see it.
 - **It only watches Jira.** Assumptions about things outside Jira (a vendor's promise, a market number) cannot be bound to a check yet.
 - **You write the assumptions yourself.** There is no AI extraction from the page; that keeps every verdict explainable in numbers and costs nothing to run.
-- **Speed depends on the cause.** A change to a Jira issue re-checks within seconds. Time passing (a deadline getting close) is picked up by the hourly check.
+- **Speed depends on the cause.** An open plan page re-checks Jira itself every few seconds. Labels, comments and the owner's notification wait for the Jira event, which usually arrives in seconds but, per Atlassian's documentation, can take up to 3 minutes; **Re-check all now** on the Jira page does it at once. Time passing (a deadline getting close) is picked up by the hourly check.
 
 ## Use Loadbearing from your own AI agent (MCP)
 
